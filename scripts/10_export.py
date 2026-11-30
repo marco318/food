@@ -161,7 +161,9 @@ for pid, g in ins.sort_values("inspection_date", ascending=False).groupby("place
     }
     shards[pid % SHARDS][str(pid)] = detail
 
-# ---------- findings feed: inspections newly posted by the city in the last 7 days ----------
+# ---------- findings feed: the city's latest FEED_UPDATES posting days that have at least one finding ----------
+# Counted in updates, not days, so it never goes stale or empty when the city skips days.
+FEED_UPDATES = 5
 # kinds, most serious first. "fixed" = a passed re-inspection right after a fail.
 RANK = {"poison": 0, "closure": 1, "pests": 2, "priority": 3, "fail": 4, "fixed": 5}
 FALLBACK = {"poison": "Suspected food poisoning check", "closure": "Closure or suspension noted",
@@ -171,10 +173,10 @@ real = ins[ins.is_inspection & ins.place_id.isin(by_id)].sort_values(["place_id"
 real["prev_res"] = real.groupby("place_id").results.shift(1)
 real["next_res"] = real.groupby("place_id").results.shift(-1)
 real["next_d"] = real.groupby("place_id").inspection_date.shift(-1)
-cut = real.posted.max() - pd.Timedelta(days=7)
 passes = {pid: sorted(g.inspection_date) for pid, g in real[real.results.str.startswith("Pass")].groupby("place_id")}
 feed = []
-for r in real[real.posted > cut].itertuples():
+# 60 days is only a speed bound; the count below decides what is shown
+for r in real[real.posted > real.posted.max() - pd.Timedelta(days=60)].itertuples():
     fail = r.results == "Fail"
     if "FOOD POISONING" in r.itype: kind = "poison"
     elif r.inspection_id in closure_ids: kind = "closure"
@@ -204,6 +206,8 @@ for r in real[real.posted > cut].itertuples():
     feed.append({"id": int(r.place_id), "iid": int(r.inspection_id), "n": pr["n"],
                  "st": re.sub(r"^\d+(-\d+)?\s+", "", pr["a"]), "d": r.inspection_date.strftime("%Y-%m-%d"),
                  "p": r.posted.strftime("%Y-%m-%d"), "res": r.results, "k": kind, "h": str(head), "fx": fixed})
+shown = set(sorted({f["p"] for f in feed})[-FEED_UPDATES:])
+feed = [f for f in feed if f["p"] in shown]
 # newest posting day first; within a day, open problems before already-fixed ones, then by seriousness
 feed.sort(key=lambda f: (f["p"], f["fx"] is None, -RANK[f["k"]]), reverse=True)
 (OUT / "feed.json").write_text(json.dumps(feed, separators=(",", ":")))
@@ -228,7 +232,7 @@ meta = {"data_through": ins.inspection_date.max().strftime("%Y-%m-%d"),
         "window_start": ins.inspection_date.min().strftime("%Y-%m-%d"),
         "places": len(index), "flagged": sum("flag" in r for r in index),
         "summarized": int(len(summ)), "ai_summarized": int((summ.get("src", pd.Series("ai", index=summ.index)) == "ai").sum()), "inspections": int(len(ins)), "shards": SHARDS,
-        "posted_through": real.posted.max().strftime("%Y-%m-%d"), "feed": len(feed)}
+        "posted_through": real.posted.max().strftime("%Y-%m-%d"), "feed": len(feed), "feed_updates": len(shown)}
 (OUT / "meta.json").write_text(json.dumps(meta, indent=1))
 
 size_idx = (OUT / "index.json").stat().st_size / 1e6

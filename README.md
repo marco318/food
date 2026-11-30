@@ -39,7 +39,7 @@ python3 -m http.server -d site   # open http://localhost:8000
 
 ## Limits
 
-- Complaints are reports from the public, not findings. In a holdout check, badged places failed later routine inspections somewhat more often (34% vs 23%), a weak signal.
+- Complaints are reports from the public, not findings. Dated holdout results are in [site/badge_evidence.json](site/badge_evidence.json); each build rechecks them and warns if they weaken.
 - A new owner with a new license can look like a new opening; a rename under one license is shown as a new place.
 - Summaries can be wrong; the inspector's notes are the record. Rule-based summaries list problem categories only.
 

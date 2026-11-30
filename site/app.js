@@ -158,7 +158,7 @@ function renderResults() {
     : null;
   body.innerHTML = `
     ${top.length ? `<section>
-      <div class="h"><h2>This week</h2><a href="#/recent">See all ${state.feed.length} →</a></div>
+      <div class="h"><h2>New findings</h2><a href="#/recent">See all ${state.feed.length} →</a></div>
       <ul class="list">${top.map((f) => feedItem(f)).join("")}</ul></section>` : ""}
     <section>
       <div class="h"><h2>Near you</h2></div>
@@ -196,13 +196,13 @@ function renderRecent(filter = "all") {
   const days = [...new Set(rows.map((f) => f.p))];
   app.innerHTML = `<a class="back" href="#/">← Search</a>
     <h1>New findings</h1>
-    <p class="muted small">Inspections the city posted in the last 7 days with pests, a failed result, a closure, or a fix.
-      Updated every morning. Conditions may have changed since.</p>
+    <p class="muted small">From the city's ${state.meta.feed_updates} most recent updates with findings: pests, a failed result, a closure, or a fix.
+      Latest city update: ${fmtDate(state.meta.posted_through)}. Checked daily. Conditions may have changed since.</p>
     <div class="chips">${Object.entries(FILTERS).map(([k, v]) =>
       `<a class="chip" href="#/recent/${k}" aria-current="${k === filter}">${v}</a>`).join("")}</div>
     ${days.map((d) => `<div class="day">${ago(d) === "today" || ago(d) === "yesterday" ? ago(d)[0].toUpperCase() + ago(d).slice(1) : fmtDate(d)}</div>
       <ul class="list">${rows.filter((f) => f.p === d).map((f) => feedItem(f, { street: true })).join("")}</ul>`).join("")
-      || `<p class="muted">Nothing here this week.</p>`}
+      || `<p class="muted">Nothing here in these updates.</p>`}
     <p class="small muted">Follow in a feed reader: <a href="data/feed.xml">RSS</a></p>`;
 }
 
@@ -216,8 +216,8 @@ async function renderPlace(id) {
   const done = d.insp.filter(completed);
   const fails = done.filter((i) => i.res === "Fail").length;
   const latest = done[0];
-  // ▲ badge text. Counts are complaint episodes (repeat visits for one complaint count once). Validation numbers
-  // (next-year complaints, routine-fail rate) come from scripts/05_model.py output — update both when the model changes.
+  // ▲ badge text. Counts are complaint episodes (repeat visits for one complaint count once). No validation numbers
+  // here on purpose: the dated ones live in badge_evidence.json and show on the About page.
   const period = d.years >= 1 ? `${+d.years.toFixed(1)} years` : `${Math.max(1, Math.round(d.years * 12))} months`;
   const peers = d.expected == null ? "" : d.expected < 0.5
     ? "Similar places nearby (same type and risk level, same zip code) usually had none over the same time."
@@ -244,7 +244,7 @@ async function renderPlace(id) {
       <details class="quiet">
         <summary>▲ More complaints than similar places nearby <span class="why">Why?</span></summary>
         <p>${d.complaints} complaint${d.complaints === 1 ? "" : "s"} from the public led to an inspection here in the last ${period}${d.lc ? `, most recently ${fmtDate(d.lc)}` : ""}. ${peers}</p>
-        <p>Complaints are reports, not findings: a sign worth checking, not proof of a problem. In past data, places with this badge got about 5× more complaints the following year and failed routine inspections more often (38% vs 23%).</p>
+        <p>Complaints are reports, not findings: a sign worth checking, not proof of a problem. In our tests, places with this badge tended to get more complaints the following year. <a href="#/about">How we tested it</a></p>
       </details>` : ""}
     <details class="all">
       <summary>All ${d.insp.length} inspections</summary>
@@ -286,6 +286,15 @@ async function renderInspection(id, iid) {
 }
 
 // ---------- about ----------
+// Frozen, dated test results (site/badge_evidence.json), so the text stays true as daily data moves.
+function evidenceText() {
+  const e = state.evidence;
+  if (!e) return "";
+  const pct = (x) => Math.round(x * 100);
+  const when = new Date(e.tested + "-15T12:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  return ` Tested ${when} on past data: badged places averaged ${e.complaints_badged.toFixed(2)} complaints the following year, vs ${e.complaints_other.toFixed(2)} for other places. ${pct(e.fail_badged)}% failed at least one routine inspection, vs ${pct(e.fail_all)}% overall (${e.n_badged_canvassed} badged places, 95% CI ${pct(e.fail_ci[0])}–${pct(e.fail_ci[1])}%).`;
+}
+
 function renderAbout() {
   document.title = "About · Chicago food inspections";
   const m = state.meta;
@@ -295,7 +304,7 @@ function renderAbout() {
     <ul>
       <li><strong>Data:</strong> every inspection from ${fmtDate(m.window_start)} to ${fmtDate(m.data_through)}, from the <a href="${SOURCE}" target="_blank" rel="noopener">city's open data portal</a>. ${m.places.toLocaleString()} places.</li>
       <li><strong>Summaries:</strong> plain-English summaries are written by AI from the inspector's notes. The notes themselves are always shown and are the official record.</li>
-      <li><strong>The ▲ badge:</strong> marks open places with clearly more complaints that led to an inspection than similar places (same type and risk level, same zip code), allowing for how long each place has been open. Repeat visits for the same complaint, and visits where the inspector couldn't get in, count once or not at all. ${m.flagged} places (about 3%). Complaints are reports from the public, not findings; a badge is a reason to look at the record, not proof of a problem. When we fit the model on two years and checked the third, badged places got about 5× more complaints the next year and failed routine inspections more often (38% vs 23%).</li>
+      <li><strong>The ▲ badge:</strong> marks open places with clearly more complaints that led to an inspection than similar places (same type and risk level, same zip code), allowing for how long each place has been open. Repeat visits for the same complaint, and visits where the inspector couldn't get in, count once or not at all. ${m.flagged} places (about 3%). Complaints are reports from the public, not findings; a badge is a reason to look at the record, not proof of a problem.${evidenceText()}</li>
       <li><strong>Severity:</strong> labels like "Priority" come from the inspector's notes. When none is written, items 1–29 are shown as "Risk factor" and the rest as "Upkeep".</li>
       <li><strong>Limits:</strong> a new owner with a new license can look like a new opening; a place that changed its name under the same license is shown as a new place.</li>
     </ul>
@@ -319,9 +328,10 @@ function route() {
 
 (async function start() {
   try {
-    const [meta, index, feed] = await Promise.all([fetch("data/meta.json").then((r) => r.json()),
-      fetch("data/index.json").then((r) => r.json()), fetch("data/feed.json").then((r) => r.json()).catch(() => [])]);
-    Object.assign(state, { meta, index, feed, engine: buildSearch(MiniSearch, index) });
+    const [meta, index, feed, evidence] = await Promise.all([fetch("data/meta.json").then((r) => r.json()),
+      fetch("data/index.json").then((r) => r.json()), fetch("data/feed.json").then((r) => r.json()).catch(() => []),
+      fetch("badge_evidence.json").then((r) => r.json()).catch(() => null)]);
+    Object.assign(state, { meta, index, feed, evidence, engine: buildSearch(MiniSearch, index) });
     document.getElementById("foot").innerHTML =
       `Data through ${fmtDate(meta.data_through)} · Source: City of Chicago · Not affiliated with the City · <a href="#/about">How this works</a>`;
     window.addEventListener("hashchange", () => { if (!location.hash.startsWith("#/p")) app.innerHTML = ""; route(); window.scrollTo(0, 0); track(routePath()); });

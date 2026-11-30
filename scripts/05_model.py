@@ -9,6 +9,7 @@ the outcome isn't mechanically caused by complaints).
 
 Usage: .venv/bin/python scripts/05_model.py data/processed
 """
+import json
 import re
 import sys
 from pathlib import Path
@@ -152,3 +153,7 @@ print("future complaints, stricter flag vs not:", round(V[st].y_B.mean(), 3), "v
 fl = Vc[Vc.flag]; ph = fl.canvass_fail_B.mean(); se = (ph * (1 - ph) / max(len(fl), 1)) ** 0.5
 print(f"canvass-fail if flagged: {ph:.1%} (95% CI {ph - 1.96 * se:.1%}-{ph + 1.96 * se:.1%}, n={len(fl)}) vs base {Vc.canvass_fail_B.mean():.1%}")
 V.to_csv(D / "validation.csv", index=False)
+(D / "validation.json").write_text(json.dumps({   # read by 12_check_evidence.py
+    "complaints_badged": float(V[V.flag].y_B.mean()), "complaints_other": float(V[~V.flag].y_B.mean()),
+    "fail_badged": float(ph), "fail_ci": [float(ph - 1.96 * se), float(ph + 1.96 * se)],
+    "fail_all": float(Vc.canvass_fail_B.mean()), "n_badged_canvassed": len(fl)}, indent=1))

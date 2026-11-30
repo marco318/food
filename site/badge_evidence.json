@@ -1,0 +1,12 @@
+{
+  "tested": "2026-11",
+  "train": "2023-11-30 to 2025-11-30",
+  "test": "2025-11-30 to 2026-11-27",
+  "complaints_badged": 0.85,
+  "complaints_other": 0.164,
+  "fail_badged": 0.387,
+  "fail_ci": [0.276, 0.497],
+  "fail_all": 0.234,
+  "n_badged_canvassed": 75,
+  "warn_if_complaint_ratio_below": 3
+}

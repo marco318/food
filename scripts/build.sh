@@ -19,3 +19,4 @@ fi
 $PY scripts/09_merge_summaries.py data/processed
 $PY scripts/10_export.py data/processed site/data
 $PY scripts/11_gate.py data/processed
+$PY scripts/12_check_evidence.py data/processed site/badge_evidence.json || echo "badge evidence check failed; continuing"
