@@ -92,6 +92,7 @@ function ago(d) {
   if (days <= 0) return "today";
   if (days === 1) return "yesterday";
   if (days < 7) return `${days} days ago`;
+  if (days < 11) return "1 week ago"; // rounds to 1
   if (days < 60) return `${Math.round(days / 7)} weeks ago`;
   if (days < 730) return `${Math.round(days / 30)} months ago`;
   return `${Math.round(days / 365)} years ago`;

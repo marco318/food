@@ -4,10 +4,10 @@ Usage: python scripts/00_pull.py data/raw/inspections_3yr.csv
 Optional env SOCRATA_APP_TOKEN raises the city's rate limit (not required for one call a day).
 """
 import datetime as dt
+import http.client
 import os
 import sys
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -23,18 +23,18 @@ req = urllib.request.Request(f"https://data.cityofchicago.org/resource/4ijn-s7e5
                              headers={"User-Agent": "chicago-food-inspections (open-source static site)"})
 if os.environ.get("SOCRATA_APP_TOKEN"):
     req.add_header("X-App-Token", os.environ["SOCRATA_APP_TOKEN"])
-# The city API sometimes returns 503/429 for a few minutes; retry with backoff (~15 min total) before failing.
+# The city API sometimes returns 503/429 for a few minutes or drops the download partway; retry with backoff (~15 min total) before failing.
 for attempt in range(6):
     try:
         with urllib.request.urlopen(req, timeout=300) as r:
             data = r.read()
         break
-    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as e:
+    except (OSError, http.client.IncompleteRead) as e:
         code = getattr(e, "code", None)
         if attempt == 5 or (code is not None and code not in (429, 500, 502, 503, 504)):
             raise
         wait = 30 * 2 ** attempt if attempt < 4 else 300
-        print(f"city API error ({code or e}); retrying in {wait}s", flush=True)
+        print(f"city API error ({code or repr(e)}); retrying in {wait}s", flush=True)
         time.sleep(wait)
 out.write_bytes(data)
 rows = data.count(b"\n") - 1
